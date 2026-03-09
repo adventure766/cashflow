@@ -1,0 +1,93 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: companies
+    // Fields: name (string), balance (number), openingBalance (number), openingDate (string), currency (string)
+    //
+    // Collection: categories
+    // Fields: companyId (string), name (string), type (string)
+    //
+    // Collection: transactions
+    // Fields: companyId (string), relatedCompanyId (string), type (string), 
+    //         categoryId (string), categoryName (string), amount (number), description (string), 
+    //         date (string), userId (string), userName (string), repaymentRefId (string),
+    //         isSoftDeleted (bool), isReversed (bool), reversalOfId (string), attachmentUrls (list)
+    //
+    // Collection: audit_logs
+    // Fields: action (string), entityType (string), entityId (string), 
+    //         oldValue (map), newValue (map), userId (string), timestamp (string)
+    //
+    // Collection: loan_balances
+    // Fields: lenderId (string), borrowerId (string), outstandingAmount (number)
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "xasancabdi7613@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidTransaction(data) {
+      return data.amount is number && data.amount > 0 &&
+             data.companyId is string &&
+             data.type in ['income', 'expense', 'transfer_out', 'transfer_in', 'loan_out', 'loan_in', 'repayment_out', 'repayment_in'] &&
+             data.date is string &&
+             data.userId == request.auth.uid;
+    }
+
+    function isValidCompany(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.balance is number &&
+             data.openingBalance is number &&
+             data.openingDate is string &&
+             data.currency == 'SSP';
+    }
+
+    // Rules
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId) || isAdmin();
+    }
+
+    match /companies/{companyId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidCompany(request.resource.data);
+      allow update: if isAuthenticated(); // Allow balance updates
+      allow delete: if isAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated(); // Users can manage categories
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidTransaction(request.resource.data);
+      allow update: if isAuthenticated(); // Allow soft delete and reversal
+      allow delete: if isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+    }
+
+    match /loan_balances/{balanceId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "entities": {
+    "Company": {
+      "title": "Company",
+      "description": "A business entity with its own financial records.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the company." },
+        "balance": { "type": "number", "description": "Current cash balance in SSP." },
+        "openingBalance": { "type": "number", "description": "Initial balance when the company was created." },
+        "openingDate": { "type": "string", "format": "date-time", "description": "Date of the opening balance." },
+        "currency": { "type": "string", "enum": ["SSP"], "description": "Currency used by the company." }
+      },
+      "required": ["name", "balance", "openingBalance", "openingDate", "currency"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Financial categories for income and expenses.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "description": "Reference to the company." },
+        "name": { "type": "string", "description": "Category name." },
+        "type": { "type": "string", "enum": ["income", "expense"], "description": "Type of category." }
+      },
+      "required": ["companyId", "name", "type"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A financial record of income, expense, transfer, or loan.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "description": "The primary company involved." },
+        "relatedCompanyId": { "type": "string", "description": "The other company involved for transfers/loans." },
+        "type": { "type": "string", "enum": ["income", "expense", "transfer_out", "transfer_in", "loan_out", "loan_in", "repayment_out", "repayment_in"], "description": "The nature of the transaction." },
+        "categoryId": { "type": "string", "description": "Reference to the category." },
+        "categoryName": { "type": "string", "description": "Name of the category." },
+        "amount": { "type": "number", "description": "Transaction amount in SSP." },
+        "description": { "type": "string", "description": "Details about the transaction." },
+        "date": { "type": "string", "format": "date-time", "description": "When the transaction occurred." },
+        "userId": { "type": "string", "description": "User who created the transaction." },
+        "userName": { "type": "string", "description": "Name of the user." },
+        "repaymentRefId": { "type": "string", "description": "Reference to the original loan transaction if this is a repayment." },
+        "linkedTransactionId": { "type": "string", "description": "ID of the corresponding transaction in the related company." },
+        "isSoftDeleted": { "type": "boolean", "description": "Whether the transaction has been soft deleted." },
+        "isReversed": { "type": "boolean", "description": "Whether the transaction has been reversed." },
+        "reversalOfId": { "type": "string", "description": "ID of the transaction that this one reverses." },
+        "attachmentUrls": { "type": "array", "items": { "type": "string" }, "description": "URLs of attached files." }
+      },
+      "required": ["companyId", "type", "amount", "date", "userId"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Record of changes to transactions or settings.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "enum": ["create", "update", "delete"], "description": "The action performed." },
+        "entityType": { "type": "string", "description": "Type of entity changed (e.g., Transaction)." },
+        "entityId": { "type": "string", "description": "ID of the entity changed." },
+        "oldValue": { "type": "object", "description": "Data before the change." },
+        "newValue": { "type": "object", "description": "Data after the change." },
+        "userId": { "type": "string", "description": "User who performed the action." },
+        "timestamp": { "type": "string", "format": "date-time", "description": "When the action occurred." }
+      },
+      "required": ["action", "entityType", "entityId", "userId", "timestamp"]
+    },
+    "LoanBalance": {
+      "title": "LoanBalance",
+      "description": "Tracking outstanding balances between companies.",
+      "type": "object",
+      "properties": {
+        "lenderId": { "type": "string", "description": "Company that lent the money." },
+        "borrowerId": { "type": "string", "description": "Company that borrowed the money." },
+        "outstandingAmount": { "type": "number", "description": "Remaining amount to be repaid." }
+      },
+      "required": ["lenderId", "borrowerId", "outstandingAmount"]
+    }
+  },
+  "firestore": {
+    "/companies": { "schema": "Company", "description": "List of companies." },
+    "/categories": { "schema": "Category", "description": "Financial categories." },
+    "/transactions": { "schema": "Transaction", "description": "Financial transactions." },
+    "/audit_logs": { "schema": "AuditLog", "description": "Audit trail." },
+    "/loan_balances": { "schema": "LoanBalance", "description": "Outstanding inter-company loans." }
+  }
+}
